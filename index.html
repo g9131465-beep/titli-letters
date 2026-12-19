@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#5b2a86"><title>Titli Letters</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f4eefb;color:#2a1740}
+#app{max-width:480px;margin:auto;min-height:100vh;display:flex;flex-direction:column}
+header{background:#5b2a86;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;font-weight:600}
+header .sp{flex:1}header button{background:none;border:0;color:#fff;font-size:14px}
+main{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.tabs{display:flex;background:#fff;border-top:1px solid #ddd}.tabs button{flex:1;padding:14px;border:0;background:none;font-size:15px}
+.tabs .on{color:#5b2a86;font-weight:700;border-top:3px solid #5b2a86}
+button.p{background:#7b3fb0;color:#fff;border:0;border-radius:12px;padding:13px;font-size:16px}
+button.p:disabled{opacity:.5}
+textarea,input[type=text]{width:100%;padding:12px;border:1px solid #cbb6e0;border-radius:12px;font:inherit;background:#fff}
+textarea{min-height:150px;resize:vertical}
+.card{background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 1px 4px #0001;cursor:pointer}
+.card b{display:block}.card small{color:#777}.dot{color:#e0368a}
+.row{display:flex;gap:10px;align-items:center}.row label{flex:1;background:#fff;border:1px solid #cbb6e0;border-radius:12px;padding:10px;text-align:center}
+.msgs{display:flex;flex-direction:column;gap:8px}
+.m{max-width:80%;padding:9px 12px;border-radius:14px;background:#fff;white-space:pre-wrap;word-break:break-word}
+.m.me{align-self:flex-end;background:#e3ccf7}
+.bar{display:flex;gap:8px;padding:10px;background:#fff;border-top:1px solid #ddd}.bar input{flex:1}
+.fly{position:fixed;left:40%;bottom:30%;font-size:56px;animation:fly 2.6s ease-in forwards;pointer-events:none}
+@keyframes fly{to{transform:translate(120px,-70vh) rotate(25deg) scale(.3);opacity:0}}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2a1740;color:#fff;padding:10px 16px;border-radius:20px;max-width:90%}
+.c{text-align:center}.small{font-size:13px;color:#666}
+</style></head><body><div id="app"></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,getDocs,addDoc,updateDoc,collection,query,where,onSnapshot,orderBy,limit,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ==== YAHAN APNA FIREBASE CONFIG PASTE KARO (README dekho) ====
+const cfg={apiKey:"AIzaSyBE3TKmZCrfBF8-zqXdc4UX2CKguI6PGGk",authDomain:"butterfly-11a53.firebaseapp.com",projectId:"butterfly-11a53",storageBucket:"butterfly-11a53.firebasestorage.app",messagingSenderId:"555633464226",appId:"1:555633464226:web:1de2abe49c6ac4eaf758fb"};
+// ===============================================================
+
+const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
+const root=document.getElementById("app");
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a.startsWith("on")?e.addEventListener(a.slice(2),v):a==="class"?e.className=v:e[a]=v;k.flat().forEach(c=>e.append(c));return e};
+const toast=t=>{const x=el("div",{class:"toast"},t);document.body.append(x);setTimeout(()=>x.remove(),2800)};
+const ms=t=>t?.toMillis?.()||Date.now();
+const A=["Silent","Golden","Misty","Gentle","Wild","Blue","Lazy","Happy","Moonlit","Secret"],N=["Moon","Butterfly","River","Cloud","Star","Petal","Breeze","Fox","Ocean","Dream"];
+const rname=()=>A[Math.random()*10|0]+N[Math.random()*10|0]+(10+Math.random()*90|0);
+let uid,profile,letters=[],tab="write",unL=null,unC=null,openId=null;
+
+onAuthStateChanged(auth,async u=>{
+  if(unL){unL();unL=null}
+  if(!u){login();return}
+  uid=u.uid;
+  const s=await getDoc(doc(db,"users",uid));
+  if(!s.exists()){setup();return}
+  profile=s.data();home();
+});
+
+function login(){
+  root.replaceChildren(el("main",{class:"c"},
+    el("div",{style:"font-size:72px;margin-top:80px"},"🦋"),
+    el("h1",{},"Titli Letters"),
+    el("p",{},"Anjaane logon ko anonymous letter bhejo. Na naam, na email, sirf ek username."),
+    el("button",{class:"p",onclick:()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>toast(e.code))},"Google se login karo"),
+    el("p",{class:"small"},"Aapki Gmail ID kisi ko nahi dikhti.")));
+}
+
+function setup(){
+  let name=rname();
+  const nm=el("b",{style:"font-size:22px"},name);
+  const g=n=>el("label",{},el("input",{type:"radio",name:"g",value:n})," "+({male:"Male",female:"Female",other:"Other"})[n]);
+  const age=el("input",{type:"checkbox"});
+  const go=el("button",{class:"p",onclick:async()=>{
+    const gv=document.querySelector("input[name=g]:checked")?.value;
+    if(!gv)return toast("Gender chuno");
+    if(!age.checked)return toast("18+ confirm karna zaroori hai");
+    profile={username:name,gender:gv,createdAt:serverTimestamp()};
+    await setDoc(doc(db,"users",uid),profile);home();}},"Shuru karo");
+  root.replaceChildren(el("main",{},
+    el("h2",{},"Apna anonymous username"),nm,
+    el("button",{onclick:()=>{name=rname();nm.textContent=name}},"🔄 Dusra username"),
+    el("p",{},"Aap kaun ho?"),el("div",{class:"row"},g("male"),g("female"),g("other")),
+    el("label",{},age," Meri umar 18 saal ya zyada hai"),
+    el("p",{class:"small"},"Gender sirf matching ke liye hai, dusre ko nahi dikhega."),go));
+}
+
+function home(){
+  if(!unL)unL=onSnapshot(query(collection(db,"letters"),where("participants","array-contains",uid)),s=>{
+    letters=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>ms(b.updatedAt)-ms(a.updatedAt));
+    if(openId)chat(openId,true);else if(tab==="inbox")render();
+  });
+  openId=null;render();
+}
+
+function shell(title,body,extra){
+  const nav=el("div",{class:"tabs"},
+    ...[["write","✍️ Letter likho"],["inbox","📬 Inbox"]].map(([k,l])=>el("button",{class:tab===k?"on":"",onclick:()=>{tab=k;render()}},
+      l,k==="inbox"&&letters.some(x=>x.lastBy!==uid)?el("span",{class:"dot"}," ●"):"")));
+  root.replaceChildren(el("header",{},"🦋 "+title,el("span",{class:"sp"}),el("small",{},profile.username),el("button",{onclick:()=>signOut(auth)},"Logout")),body,nav);
+}
+
+function render(){tab==="write"?writeView():inboxView()}
+
+function writeView(){
+  const t=el("textarea",{placeholder:"Apna letter yahan likho…",maxLength:1000});
+  const w=el("select",{style:"padding:12px;border-radius:12px"},el("option",{value:"opposite"},"Opposite gender ko bhejo"),el("option",{value:"same"},"Same gender ko bhejo"));
+  const b=el("button",{class:"p",onclick:async()=>{
+    const text=t.value.trim();if(!text)return toast("Pehle kuch likho");
+    b.disabled=true;
+    try{
+      const o={male:["female","other"],female:["male","other"],other:["male","female"]};
+      const want=w.value==="same"?[profile.gender]:o[profile.gender];
+      const s=await getDocs(query(collection(db,"users"),where("gender","in",want),limit(200)));
+      const c=s.docs.filter(d=>d.id!==uid);
+      if(!c.length){toast("Abhi koi nahi mila, baad me try karo");b.disabled=false;return}
+      const r=c[Math.random()*c.length|0];
+      await addDoc(collection(db,"letters"),{from:uid,participants:[uid,r.id],names:{[uid]:profile.username,[r.id]:r.data().username},
+        text,lastBy:uid,lastText:text.slice(0,60),blocked:false,updatedAt:serverTimestamp()});
+      document.body.append(el("div",{class:"fly"},"🦋"));setTimeout(()=>document.querySelector(".fly")?.remove(),2700);
+      t.value="";toast("Titli ud gayi! 🦋 Kisi anjaane ke paas ja rahi hai");
+    }catch(e){toast("Error: "+e.code)}
+    b.disabled=false;
+  }},"🦋 Titli ud jao");
+  shell("Letter likho",el("main",{},t,w,b,el("p",{class:"small"},"Letter kisi random insaan tak pahunchega. Wo reply karega to chat shuru ho jayegi.")));
+}
+
+function inboxView(){
+  const m=el("main",{});
+  if(!letters.length)m.append(el("p",{class:"c small"},"Abhi koi letter nahi. Pehla letter bhejo! 🦋"));
+  letters.forEach(l=>{const o=l.participants.find(p=>p!==uid);
+    m.append(el("div",{class:"card",onclick:()=>{openId=l.id;chat(l.id)}},
+      el("b",{},l.names?.[o]||"Anjaan",l.lastBy!==uid?el("span",{class:"dot"}," ●"):""),
+      el("small",{},(l.lastBy===uid?"Aap: ":"")+(l.lastText||""))));});
+  shell("Inbox",m);
+}
+
+function chat(id,live){
+  const l=letters.find(x=>x.id===id);if(!l){home();return}
+  const o=l.participants.find(p=>p!==uid),on=l.names?.[o]||"Anjaan";
+  if(unC){unC();unC=null}
+  const box=el("div",{class:"msgs"});
+  const draw=(arr)=>{box.replaceChildren(el("div",{class:"m"+(l.from===uid?" me":"")},l.text),
+    ...arr.map(x=>el("div",{class:"m"+(x.from===uid?" me":"")},x.text)));scrollTo(0,document.body.scrollHeight)};
+  const inp=el("input",{type:"text",placeholder:l.blocked?"Chat band hai":"Reply likho…",maxLength:1000,disabled:l.blocked});
+  const send=async()=>{const t=inp.value.trim();if(!t||l.blocked)return;inp.value="";
+    try{await addDoc(collection(db,"letters",id,"messages"),{from:uid,text:t,createdAt:serverTimestamp()});
+      await updateDoc(doc(db,"letters",id),{lastBy:uid,lastText:t.slice(0,60),updatedAt:serverTimestamp()});}
+    catch(e){toast("Nahi bheja: "+e.code)}};
+  inp.addEventListener("keydown",e=>e.key==="Enter"&&send());
+  const blk=async()=>{if(confirm("Is insaan ko block karein?")){await updateDoc(doc(db,"letters",id),{blocked:true,blockedBy:uid});toast("Block ho gaya")}};
+  const rep=async()=>{const r=prompt("Report ka reason likho:");if(!r)return;
+    await addDoc(collection(db,"reports"),{by:uid,against:o,letter:id,reason:r.slice(0,300),at:serverTimestamp()});toast("Report bhej di gayi")};
+  root.replaceChildren(
+    el("header",{},el("button",{onclick:()=>{if(unC){unC();unC=null}home()}},"←"),on,el("span",{class:"sp"}),
+      el("button",{onclick:rep},"🚩"),el("button",{onclick:blk},"🚫")),
+    el("main",{},box),
+    el("div",{class:"bar"},inp,el("button",{class:"p",onclick:send},"➤")));
+  unC=onSnapshot(query(collection(db,"letters",id,"messages"),orderBy("createdAt")),s=>draw(s.docs.map(d=>d.data())));
+}
+</script></body></html>
